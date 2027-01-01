@@ -2,17 +2,10 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 import AdminDashboard from "./dash/Admin";
-import DoctorDashboard from "./dash/Doctor";
 import { List, Shell, act, when } from "./dash/shared";
+import { download } from "./dash/download";
 
 const auth = { auth: true };
-
-async function download(report) {
-  const url = URL.createObjectURL(await api.get(`/records/lab-reports/${report.id}/download/`, { auth: true, blob: true }));
-  const link = Object.assign(document.createElement("a"), { href: url, download: report.title });
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 export default function Dashboard() {
   const { user, ready, logout } = useAuth();
@@ -20,7 +13,7 @@ export default function Dashboard() {
   if (!user) return <Navigate to="/login" replace />;
   if (user.must_change_password) return <Navigate to="/change-password" replace />;
 
-  const page = user.role === "admin" ? <AdminDashboard /> : user.role === "doctor" ? <DoctorDashboard /> : (
+  const page = user.role === "admin" ? <AdminDashboard /> : (
     <Shell title={`Welcome, ${user.fullName}`}>
       <Link className="btn-primary w-fit" to="/appointment">New appointment</Link>
       <List title="My appointments" path="/doctors/appointments/">

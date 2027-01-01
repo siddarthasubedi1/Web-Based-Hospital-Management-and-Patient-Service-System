@@ -1,7 +1,11 @@
 import {
+  Navigate,
   Routes,
   Route,
 } from "react-router-dom";
+
+import { useAuth } from "./context/AuthContext";
+import DoctorApp from "./pages/doctor/DoctorApp";
 
 import Header from "./components/Header";
 import Footer from "./components/Footer";
@@ -19,6 +23,11 @@ import { Careers, Contact, Departments, Doctors, News, Packages, Services } from
 import NotFound from "./pages/NotFound";
 
 export default function App() {
+  const { user, ready } = useAuth();
+  // Wait for the profile so a doctor never sees the public site flash by.
+  if (!ready) return null;
+  if (user?.role === "doctor") return <DoctorApp />;
+
   return (
     <>
       <Header />
@@ -87,6 +96,8 @@ export default function App() {
           <Route path="/news" element={<News />} />
 
           <Route path="/careers" element={<Careers />} />
+
+          <Route path="/doctor/*" element={<Navigate to="/login" replace />} />
 
           <Route
             path="*"

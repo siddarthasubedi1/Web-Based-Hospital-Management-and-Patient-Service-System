@@ -42,6 +42,46 @@ function AddDoctor() {
   );
 }
 
+function Notices() {
+  const { data: doctors } = useApi("/doctors/admin/doctors/");
+  const [sent, setSent] = useState(0);
+  const [message, setMessage] = useState("");
+  const submit = async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const body = Object.fromEntries(new FormData(form));
+    if (!body.due_date) delete body.due_date;
+    try {
+      await api.post("/staff/notices/", body, auth);
+      form.reset();
+      setMessage("Sent.");
+      setSent((n) => n + 1);
+    } catch (err) {
+      setMessage(err.message);
+    }
+  };
+  return (
+    <>
+      <form onSubmit={submit} className="card-ui grid gap-3 p-6 md:grid-cols-2">
+        <h2 className="font-display text-2xl md:col-span-2">Send a notice or task</h2>
+        <select name="doctor" required className="input-ui">
+          <option value="">Doctor</option>
+          {doctors?.map((d) => <option key={d.id} value={d.id}>Dr. {d.first_name} {d.last_name}</option>)}
+        </select>
+        <select name="kind" className="input-ui"><option value="notice">Notice</option><option value="task">Task</option></select>
+        <input name="title" required maxLength={120} className="input-ui" placeholder="Title" />
+        <label className="text-sm">Due date (optional)<input type="date" name="due_date" className="input-ui" /></label>
+        <textarea name="message" required maxLength={2000} className="input-ui md:col-span-2" placeholder="Message" />
+        <button className="btn-primary md:col-span-2">Send</button>
+        {message && <p role="status" className="md:col-span-2">{message}</p>}
+      </form>
+      <List key={sent} title="Sent notices and tasks" path="/staff/notices/">
+        {(n) => <><span><b>{n.title}</b><br />{n.doctor_name}</span><span>{n.kind === "task" ? (n.completed_at ? "Done" : "Open task") : "Notice"}</span></>}
+      </List>
+    </>
+  );
+}
+
 export default function AdminDashboard() {
   const { data: stats } = useApi("/website/admin/stats/");
   const patch = (url, body, done) => act(api.patch(url, body, auth), done);
@@ -51,6 +91,7 @@ export default function AdminDashboard() {
         {stats && Object.entries(stats).filter(([k]) => k !== "revenue").map(([k, v]) => <div key={k} className="card-ui p-4"><b className="text-2xl">{v}</b><br />{label(k)}</div>)}
       </div>
       <AddDoctor />
+      <Notices />
       <List title="Appointments" path="/staff/appointments/">
         {(a, reload) => (
           <>
