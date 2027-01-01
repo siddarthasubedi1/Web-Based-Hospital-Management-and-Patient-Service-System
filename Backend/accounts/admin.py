@@ -11,11 +11,12 @@ class UserAdmin(DjangoUserAdmin):
     search_fields = ("email", "first_name", "last_name", "phone")
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Personal information", {"fields": ("first_name", "last_name", "phone", "profile_image")}),
-        ("Hospital role", {"fields": ("role",)}),
+        ("Personal information", {"fields": ("first_name", "last_name", "phone", "gender", "profile_image")}),
+        ("Hospital role", {"fields": ("role", "status", "status_reason", "must_change_password")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )
+    readonly_fields = ("last_login", "date_joined")
     add_fieldsets = (
         (None, {"classes": ("wide",), "fields": ("email", "first_name", "last_name",
                                                   "role", "password1", "password2", "is_staff", "is_superuser")}),

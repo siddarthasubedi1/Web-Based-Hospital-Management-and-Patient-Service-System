@@ -4,58 +4,130 @@ from rest_framework import serializers
 from .models import User
 
 
-class UserSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = User
-        fields = ("id", "email", "first_name", "last_name", "phone", "role", "profile_image")
-        read_only_fields = ("id", "role")
-
-
-class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
-    password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+class UserRegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, validators=[validate_password])
+    password2 = serializers.CharField(write_only=True)
 
     class Meta:
         model = User
-        fields = ("id", "email", "first_name", "last_name", "phone", "password", "password_confirm")
-        read_only_fields = ("id",)
+        fields = [
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "phone",
+            "gender",
+            "terms_and_conditions",
+            "password",
+            "password2",
+        ]
+        read_only_fields = ["id"]
+        extra_kwargs = {
+            "phone": {"required": False},
+            "gender": {"required": False},
+            "terms_and_conditions": {"required": True},
+        }
+
+    def validate_phone(self, value):
+        return value or None
 
     def validate_email(self, value):
         value = value.strip().lower()
         if User.objects.filter(email__iexact=value).exists():
-            raise serializers.ValidationError("An account with this email already exists.")
+            raise serializers.ValidationError("This email is already registered.")
         return value
 
-    def validate_phone(self, value):
-        if value and User.objects.filter(phone=value).exists():
-            raise serializers.ValidationError("This phone number is already registered.")
-        return value or None
-
     def validate(self, attrs):
-        if attrs["password"] != attrs.pop("password_confirm"):
-            raise serializers.ValidationError({"password_confirm": "Passwords do not match."})
-        candidate = User(email=attrs.get("email"), first_name=attrs.get("first_name", ""),
-                         last_name=attrs.get("last_name", ""))
-        validate_password(attrs["password"], user=candidate)
+        if attrs.get("password") != attrs.get("password2"):
+            raise serializers.ValidationError({"password2": "Passwords do not match."})
+        if not attrs.get("terms_and_conditions"):
+            raise serializers.ValidationError(
+                {"terms_and_conditions": "You must accept the terms and conditions."}
+            )
         return attrs
 
     def create(self, validated_data):
+        validated_data.pop("password2")
         password = validated_data.pop("password")
-        validated_data.pop("password_confirm", None)
-        return User.objects.create_user(password=password, role=User.Role.PATIENT, **validated_data)
+        return User.objects.create_user(password=password, **validated_data)
 
 
-class LoginSerializer(serializers.Serializer):
+class AuthFailed(serializers.ValidationError):
+    """Validation error carrying a stable code the frontend can switch on."""
+
+    def __init__(self, message, code):
+        super().__init__({"detail": message}, code=code)
+        self.default_code = code
+
+
+class UserLoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, trim_whitespace=False)
+    password = serializers.CharField(write_only=True)
 
     def validate(self, attrs):
-        request = self.context.get("request")
         email = attrs["email"].strip().lower()
-        user = authenticate(request=request, username=email, password=attrs["password"])
+        user = authenticate(
+            request=self.context.get("request"), email=email, password=attrs["password"]
+        )
         if user is None:
-            raise serializers.ValidationError("Invalid email or password.")
-        if not user.is_active:
-            raise serializers.ValidationError("This account is inactive.")
+            # Django's backend rejects inactive users; give a clear but non-enumerating message for them.
+            existing = User.objects.filter(email__iexact=email).first()
+            if (
+                existing
+                and not existing.is_active
+                and existing.check_password(attrs["password"])
+            ):
+                if existing.status == User.Status.SUSPENDED:
+                    raise AuthFailed(
+                        "Your account is suspended. Please contact support.",
+                        "account_suspended",
+                    )
+                raise AuthFailed(
+                    "Your account is deactivated. Please contact support.",
+                    "account_inactive",
+                )
+            raise AuthFailed("Invalid email or password.", "invalid_credentials")
         attrs["user"] = user
+        return attrs
+
+
+class UserPasswordChangeSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, validators=[validate_password])
+    password2 = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        if not user.check_password(attrs["old_password"]):
+            raise serializers.ValidationError(
+                {"old_password": "Incorrect current password."}
+            )
+        if attrs["password"] != attrs["password2"]:
+            raise serializers.ValidationError({"password": "Passwords do not match."})
+        if attrs["old_password"] == attrs["password"]:
+            raise serializers.ValidationError(
+                {"password": "New password must be different."}
+            )
+        validate_password(attrs["password"], user=user)
+        return attrs
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "phone", "gender"]
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    password = serializers.CharField(write_only=True)
+    password2 = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        if attrs["password"] != attrs["password2"]:
+            raise serializers.ValidationError({"password": "Passwords do not match."})
         return attrs

@@ -1,8 +1,6 @@
+import os
 from pathlib import Path
-
-TIME_ZONE = "Asia/Kathmandu"
-USE_TZ = True
-
+from datetime import timedelta
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -30,8 +28,14 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
-    "accounts",
     "corsheaders",
+    "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
+    "accounts",
+    "doctors",
+    "records",
+    "website",
+    "billing",
 ]
 
 MIDDLEWARE = [
@@ -104,7 +108,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Asia/Kathmandu"
 
 USE_I18N = True
 
@@ -120,11 +124,32 @@ STATIC_URL = "static/"
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+# Without EMAIL_HOST_USER, emails are printed in the runserver terminal.
+SMTP_USER = os.getenv("EMAIL_HOST_USER", "")
+if SMTP_USER:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": os.getenv("EMAIL_HOST", "smtp.gmail.com"),
+                "port": 587,
+                "username": SMTP_USER,
+                "password": os.getenv("EMAIL_HOST_PASSWORD", ""),
+                "use_tls": True,
+            },
+        }
+    }
+else:
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+
+DEFAULT_FROM_EMAIL = SMTP_USER or "no-reply@hospital.local"
+FRONTEND_BASE_URL = "http://localhost:5173"
+PASSWORD_RESET_TTL_MINUTES = 30
+
+# Doctor documents are private: there is deliberately no public URL for them.
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
+MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "media/"
 
 
 CORS_ALLOWED_ORIGINS = [
@@ -135,10 +160,26 @@ CORS_ALLOWED_ORIGINS = [
 AUTH_USER_MODEL = "accounts.User"
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework.authentication.SessionAuthentication",
-    ],
-    "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
-    ],
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
+    "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
+    "DEFAULT_THROTTLE_RATES": {
+        "register": "10/hour",
+        "login": "10/min",
+        "password_change": "10/hour",
+        "password_reset": "5/hour",
+        "auth": "30/min",
+    },
+}
+
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "CHECK_REVOKE_TOKEN": True,  # changing the password revokes older tokens
+    "AUTH_HEADER_TYPES": ("Bearer",),
 }
