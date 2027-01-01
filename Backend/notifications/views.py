@@ -13,9 +13,11 @@ class NotificationSerializer(serializers.ModelSerializer):
 
 class NotificationList(generics.ListAPIView):
     serializer_class = NotificationSerializer
+    search_fields = ("title", "message")
+    filter_fields = ("is_read",)
 
     def get_queryset(self):
-        return self.request.user.notifications.all()[:50]
+        return self.request.user.notifications.all()
 
 
 class MarkRead(APIView):

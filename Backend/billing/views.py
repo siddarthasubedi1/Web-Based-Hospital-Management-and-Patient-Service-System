@@ -16,7 +16,7 @@ from .models import Bill, Payment
 class BillSerializer(serializers.ModelSerializer):
     class Meta:
         model = Bill
-        fields = ("number", "description", "amount", "is_paid", "created_at")
+        fields = ("id", "number", "description", "amount", "is_paid", "created_at")
 
 
 class InitiateSerializer(serializers.Serializer):
@@ -46,6 +46,8 @@ class InitiateSerializer(serializers.Serializer):
 
 
 class MyBills(generics.ListAPIView):
+    search_fields = ("number", "description")
+    filter_fields = ("is_paid",)
     permission_classes = [IsAuthenticated, IsPatient]
     serializer_class = BillSerializer
 

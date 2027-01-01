@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { api } from "../../services/api";
 import { List, Shell, act, useApi, when } from "./shared";
+import { STATUS_FILTER } from "./filters";
+import Manage from "./Manage";
+import { SECTIONS } from "./adminSections";
 
 const auth = { auth: true };
 const TEXT = ["first_name", "last_name", "email", "phone", "age", "license_number", "qualification", "experience_years"];
@@ -75,9 +78,22 @@ function Notices() {
         <button className="btn-primary md:col-span-2">Send</button>
         {message && <p role="status" className="md:col-span-2">{message}</p>}
       </form>
-      <List key={sent} title="Sent notices and tasks" path="/staff/notices/">
+      <List key={sent} title="Sent notices and tasks" path="/staff/notices/" search>
         {(n) => <><span><b>{n.title}</b><br />{n.doctor_name}</span><span>{n.kind === "task" ? (n.completed_at ? "Done" : "Open task") : "Notice"}</span></>}
       </List>
+    </>
+  );
+}
+
+function ManageSections() {
+  const [title, setTitle] = useState(SECTIONS[0].title);
+  return (
+    <>
+      <h2 className="font-display text-2xl">Manage hospital</h2>
+      <div className="flex flex-wrap gap-2">
+        {SECTIONS.map((s) => <button key={s.title} aria-pressed={s.title === title} className={s.title === title ? "btn-primary" : "btn-outline-dark"} onClick={() => setTitle(s.title)}>{s.title}</button>)}
+      </div>
+      <Manage key={title} config={SECTIONS.find((s) => s.title === title)} />
     </>
   );
 }
@@ -92,7 +108,7 @@ export default function AdminDashboard() {
       </div>
       <AddDoctor />
       <Notices />
-      <List title="Appointments" path="/staff/appointments/">
+      <List title="Appointments" path="/staff/appointments/" search filters={[STATUS_FILTER]}>
         {(a, reload) => (
           <>
             <span><b>{a.patient_name}</b> ({a.patient_phone})<br />{when(a.scheduled_at)}</span>
@@ -102,7 +118,7 @@ export default function AdminDashboard() {
           </>
         )}
       </List>
-      <List title="Users" path="/staff/users/">
+      <List title="Users" path="/staff/users/" search filters={[{ name: "role", label: "Role", options: [["patient", "Patient"], ["doctor", "Doctor"], ["admin", "Admin"]] }, { name: "status", label: "Status", options: [["ACTIVE", "Active"], ["SUSPENDED", "Suspended"]] }]}>
         {(u, reload) => (
           <>
             <span>{u.first_name} {u.last_name} · {u.role}<br />{u.email} · {u.status}</span>
@@ -110,7 +126,7 @@ export default function AdminDashboard() {
           </>
         )}
       </List>
-      <List title="Messages" path="/staff/messages/">
+      <List title="Messages" path="/staff/messages/" search filters={[{ name: "is_handled", label: "Status", options: [["false", "Open"], ["true", "Handled"]] }]}>
         {(m, reload) => (
           <>
             <span><b>{m.name}</b> ({m.phone})<br />{m.message}</span>
@@ -118,6 +134,7 @@ export default function AdminDashboard() {
           </>
         )}
       </List>
+      <ManageSections />
     </Shell>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../../services/api";
 import { List, Shell, act, useApi, when } from "./shared";
+import { STATUS_FILTER } from "./filters";
 import { download } from "./download";
 
 const auth = { auth: true };
@@ -67,7 +68,7 @@ export default function DoctorDashboard() {
           </section>
         </div>
       )}
-      <List title="My appointments" path="/doctors/doctor/appointments/" empty="No appointments.">
+      <List title="My appointments" path="/doctors/doctor/appointments/" empty="No appointments." search filters={[STATUS_FILTER]}>
         {(a, reload) => (
           <>
             <span>
@@ -85,7 +86,7 @@ export default function DoctorDashboard() {
           </>
         )}
       </List>
-      <List title="Lab reports for my patients" path="/records/lab-reports/" empty="No lab reports yet.">
+      <List title="Lab reports for my patients" path="/records/lab-reports/" empty="No lab reports yet." search>
         {(r) => <><span><b>{r.title}</b><br />{r.patient_name}, {when(r.created_at)}</span><button className="underline" onClick={() => act(download(r))}>Download</button></>}
       </List>
     </Shell>

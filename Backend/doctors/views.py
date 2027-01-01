@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from rest_framework import generics
+from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
@@ -22,7 +22,7 @@ from .serializers import (
 )
 from .notifications import notify_appointment
 from .services import send_credentials
-from .slots import free_slots
+from .slots import free_slots, is_available
 
 DOCTOR_ONLY = [IsAuthenticated, IsDoctor, PasswordChanged]
 
@@ -105,7 +105,35 @@ class DoctorDashboard(APIView):
         })
 
 
+class PatientAppointmentReschedule(APIView):
+    permission_classes = [IsAuthenticated, IsPatient]
+    throttle_scope = "booking"
+
+    def post(self, request, pk):
+        appointment = generics.get_object_or_404(request.user.appointments, pk=pk)
+        if appointment.status not in ("pending", "confirmed"):
+            raise ValidationError({"detail": "This appointment cannot be rescheduled."})
+        field = serializers.DateTimeField()
+        try:
+            when = field.run_validation(request.data.get("scheduled_at"))
+        except ValidationError as error:
+            raise ValidationError({"scheduled_at": error.detail})
+        if when <= timezone.now() or not is_available(appointment.doctor, when):
+            raise ValidationError({"scheduled_at": "This slot is not available."})
+        appointment.scheduled_at = when
+        appointment.status = Appointment.Status.PENDING  # the hospital confirms the new time
+        try:
+            with transaction.atomic():
+                appointment.save(update_fields=["scheduled_at", "status"])
+        except IntegrityError:
+            raise ValidationError({"scheduled_at": "This slot is already booked."})
+        notify_appointment(appointment)
+        return Response({"message": "Appointment rescheduled."})
+
+
 class DoctorAppointmentList(generics.ListAPIView):
+    search_fields = ("patient_name", "patient_phone")
+    filter_fields = ("status",)
     permission_classes = DOCTOR_ONLY
     serializer_class = DoctorAppointmentSerializer
 
@@ -174,6 +202,8 @@ class DoctorSlots(APIView):
 
 
 class PatientAppointmentList(generics.ListCreateAPIView):
+    search_fields = ("doctor__user__first_name", "doctor__user__last_name", "reason")
+    filter_fields = ("status",)
     serializer_class = PatientAppointmentSerializer
 
     def get_permissions(self):
@@ -188,7 +218,7 @@ class PatientAppointmentList(generics.ListCreateAPIView):
     def get_queryset(self):
         return self.request.user.appointments.select_related(
             "doctor__user", "doctor__specialization"
-        )
+        ).order_by("-scheduled_at")
 
     def perform_create(self, serializer):
         try:

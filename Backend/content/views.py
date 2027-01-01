@@ -19,6 +19,7 @@ class Submit(Public, generics.CreateAPIView):
 
 
 class Posts(Public, generics.ListAPIView):
+    search_fields = ("title", "summary", "body")
     serializer_class = make(Post, ("id", "kind", "title", "summary", "body", "published_at"))
 
     def get_queryset(self):

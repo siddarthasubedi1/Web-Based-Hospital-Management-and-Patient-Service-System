@@ -2,10 +2,12 @@ import { useState } from "react";
 import PageHero from "../components/PageHero";
 import TestimonialCard from "../components/TestimonialCard";
 import { api } from "../services/api";
-import { useList } from "../services/useList";
+import { usePaged } from "../services/usePaged";
+import Pager from "../components/Pager";
 
 export default function Testimonials() {
-  const { items, status } = useList("/content/testimonials/", "No testimonials yet. Be the first to share one.");
+  const { items, count, page, change, error } = usePaged("/content/testimonials/");
+  const status = error || (!items ? "Loading…" : !items.length ? "No testimonials yet. Be the first to share one." : "");
   const [state, setState] = useState({ busy: false, message: "" });
 
   const submit = async (e) => {
@@ -26,8 +28,9 @@ export default function Testimonials() {
       <PageHero eyebrow="Patient voices" title="Testimonials">What patients and families say about their care.</PageHero>
       {status && <p className="container-page py-6 text-muted">{status}</p>}
       <section className="container-page grid gap-6 py-10 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((t) => <TestimonialCard key={t.id} {...t} />)}
+        {items?.map((t) => <TestimonialCard key={t.id} {...t} />)}
       </section>
+      <div className="container-page pb-10"><Pager page={page} count={count} onPage={(n) => change("page", n)} /></div>
       <form onSubmit={submit} className="card-ui container-page mb-16 grid max-w-xl gap-4 p-7">
         <h2 className="font-display text-3xl">Share your experience</h2>
         <input name="name" required maxLength={100} aria-label="Your name" placeholder="Your name" className="input-ui" />

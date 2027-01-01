@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 
 import PageHero from "../components/PageHero";
+import Pager from "../components/Pager";
 
 import { useList } from "../services/useList";
 
@@ -17,6 +18,7 @@ export default function Doctors() {
     const setDepartment = (value) => setParams(value ? { department: value } : {}, { replace: true });
 
     const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
     const [language, setLanguage] = useState("");
 
     const { items, status } = useList("/doctors/doctors/", "No doctors listed yet.");
@@ -35,6 +37,9 @@ export default function Doctors() {
         (!department || d.specialization === department) &&
         (!language || d.languages.includes(language))
     );
+
+    // Filters can shrink the list, so keep the page number in range.
+    const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / 9)));
 
     return (
         <>
@@ -147,7 +152,7 @@ export default function Doctors() {
                 </p>
 
                 <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-                    {filtered.map(
+                    {filtered.slice((current - 1) * 9, current * 9).map(
                         (
                             doctor
                         ) => (
@@ -198,6 +203,7 @@ export default function Doctors() {
                         )
                     )}
                 </div>
+                <Pager page={current} count={filtered.length} size={9} onPage={setPage} />
             </section>
         </>
     );

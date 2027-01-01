@@ -53,6 +53,7 @@ class DoctorRecord(APIView):
 
 
 class MyRecords(generics.ListAPIView):
+    search_fields = ("diagnosis", "prescription")
     permission_classes = [IsAuthenticated, IsPatient]
     serializer_class = RecordSerializer
 
@@ -85,6 +86,7 @@ def visible_reports(user):
 
 
 class LabReportList(generics.ListCreateAPIView):
+    search_fields = ("title", "patient__first_name", "patient__last_name")
     serializer_class = LabReportSerializer
 
     def get_permissions(self):

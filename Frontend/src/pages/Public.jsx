@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import PageHero from "../components/PageHero";
 import { api } from "../services/api";
 import { useList } from "../services/useList";
+import { usePaged } from "../services/usePaged";
+import Pager from "../components/Pager";
 
 function Grid({ title, eyebrow, intro, status, children }) {
   return (
@@ -96,11 +98,21 @@ export function Services() {
 }
 
 export function News() {
-  const { items, status } = useList("/content/posts/");
+  const { items, count, page, query, change, error } = usePaged("/content/posts/");
+  const status = error || (!items ? "Loading…" : !items.length ? (query.search || query.kind ? "No matches." : "Nothing to show yet.") : "");
   return (
-    <Grid eyebrow="Updates" title="News and notices" status={status} intro="Announcements, offers and health advice.">
-      {items.map((p) => <Card key={p.id} title={p.title}><span className="text-xs uppercase text-primary">{p.kind}</span><p className="text-muted">{p.summary}</p><details><summary className="cursor-pointer font-semibold">Read more</summary><p className="mt-2 whitespace-pre-line">{p.body}</p></details></Card>)}
-    </Grid>
+    <>
+      <Grid eyebrow="Updates" title="News and notices" status={status} intro="Announcements, offers and health advice.">
+        <div className="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-3">
+          <input type="search" className="input-ui w-full sm:w-72" aria-label="Search news" placeholder="Search news" value={query.search ?? ""} onChange={(e) => change("search", e.target.value)} />
+          <select className="input-ui w-auto" aria-label="Type" value={query.kind ?? ""} onChange={(e) => change("kind", e.target.value)}>
+            <option value="">All types</option><option value="news">News</option><option value="notice">Notice</option><option value="offer">Offer</option><option value="health">Health tip</option>
+          </select>
+        </div>
+        {items?.map((p) => <Card key={p.id} title={p.title}><span className="text-xs uppercase text-primary">{p.kind}</span><p className="text-muted">{p.summary}</p><details><summary className="cursor-pointer font-semibold">Read more</summary><p className="mt-2 whitespace-pre-line">{p.body}</p></details></Card>)}
+      </Grid>
+      <div className="container-page pb-10"><Pager page={page} count={count} onPage={(n) => change("page", n)} /></div>
+    </>
   );
 }
 
