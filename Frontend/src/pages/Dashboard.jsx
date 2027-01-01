@@ -1,245 +1,57 @@
-import {
-    CalendarDays,
-    LogOut,
-    UserRound,
-} from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../services/api";
+import AdminDashboard from "./dash/Admin";
+import DoctorDashboard from "./dash/Doctor";
+import { List, Shell, act, when } from "./dash/shared";
 
-import {
-    Link,
-    useNavigate,
-} from "react-router-dom";
+const auth = { auth: true };
 
-import {
-    useAuth,
-} from "../context/AuthContext";
-
-import {
-    DOCTORS,
-} from "../data/hospitalData";
+async function download(report) {
+  const url = URL.createObjectURL(await api.get(`/records/lab-reports/${report.id}/download/`, { auth: true, blob: true }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: report.title });
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function Dashboard() {
-    const {
-        user,
-        ready,
-        logout,
-    } = useAuth();
+  const { user, ready, logout } = useAuth();
+  if (!ready) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.must_change_password) return <Navigate to="/change-password" replace />;
 
-    const navigate =
-        useNavigate();
+  const page = user.role === "admin" ? <AdminDashboard /> : user.role === "doctor" ? <DoctorDashboard /> : (
+    <Shell title={`Welcome, ${user.fullName}`}>
+      <Link className="btn-primary w-fit" to="/appointment">New appointment</Link>
+      <List title="My appointments" path="/doctors/appointments/">
+        {(a, reload) => (
+          <>
+            <span><b>{a.doctor_name}</b><br />{when(a.scheduled_at)} · {a.status}</span>
+            {["pending", "confirmed"].includes(a.status) && (
+              <button className="underline" onClick={() => window.confirm("Cancel this appointment?") && act(api.post(`/doctors/appointments/${a.id}/cancel/`, {}, auth), reload)}>Cancel</button>
+            )}
+          </>
+        )}
+      </List>
+      <List title="Medical records" path="/records/mine/">
+        {(r) => <span><b>{r.diagnosis}</b> — {r.doctor}, {when(r.visit)}<br />{r.prescription} {r.advice}</span>}
+      </List>
+      <List title="Lab reports" path="/records/lab-reports/">
+        {(r) => <><span>{r.title}</span><button className="underline" onClick={() => act(download(r))}>Download</button></>}
+      </List>
+      <List title="Notifications" path="/notifications/">
+        {(n) => <span className={n.is_read ? "text-muted" : ""}><b>{n.title}</b><br />{n.message}</span>}
+      </List>
+    </Shell>
+  );
 
-    if (!ready) {
-        return null;
-    }
-
-    if (!user) {
-        setTimeout(
-            () =>
-                navigate(
-                    "/login"
-                ),
-            0
-        );
-
-        return null;
-    }
-
-    const all =
-        JSON.parse(
-            localStorage.getItem(
-                "gph.appointments"
-            ) || "[]"
-        );
-
-    const mine =
-        all.filter(
-            (
-                appointment
-            ) =>
-                appointment.userId ===
-                user.id ||
-                appointment.email ===
-                user.email
-        );
-
-    const signOut = () => {
-        logout();
-
-        navigate("/");
-    };
-
-    return (
-        <section className="container-page py-16">
-            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-                <div>
-                    <p className="eyebrow">
-                        Patient portal
-                    </p>
-
-                    <h1 className="mt-2 font-display text-4xl">
-                        Welcome,{" "}
-                        {
-                            user.fullName
-                        }
-                    </h1>
-                </div>
-
-                <button
-                    onClick={
-                        signOut
-                    }
-                    className="btn-outline-dark"
-                >
-                    <LogOut
-                        size={17}
-                    />
-
-                    Logout
-                </button>
-            </div>
-
-            <div className="mt-9 grid gap-8 lg:grid-cols-[280px_1fr]">
-                <aside className="card-ui h-fit p-6">
-                    <span className="grid size-16 place-items-center rounded-full bg-orange-50 text-primary">
-                        <UserRound />
-                    </span>
-
-                    <h2 className="mt-4 font-display text-xl">
-                        {
-                            user.fullName
-                        }
-                    </h2>
-
-                    <p className="mt-1 text-sm text-muted">
-                        {
-                            user.email
-                        }
-                    </p>
-
-                    <p className="text-sm text-muted">
-                        {
-                            user.phone
-                        }
-                    </p>
-
-                    <Link
-                        to="/appointment"
-                        className="btn-primary mt-6 w-full"
-                    >
-                        New Appointment
-                    </Link>
-
-                    <Link
-                        to="/pay-bill"
-                        className="btn-outline-dark mt-3 w-full"
-                    >
-                        Pay a Bill
-                    </Link>
-                </aside>
-
-                <div>
-                    <h2 className="font-display text-2xl">
-                        Appointment
-                        requests
-                    </h2>
-
-                    {mine.length ? (
-                        <div className="mt-5 space-y-4">
-                            {mine.map(
-                                (
-                                    appointment
-                                ) => {
-                                    const doctor =
-                                        DOCTORS.find(
-                                            (
-                                                item
-                                            ) =>
-                                                item.id ===
-                                                appointment.doctor
-                                        );
-
-                                    return (
-                                        <article
-                                            key={
-                                                appointment.id
-                                            }
-                                            className="card-ui p-6"
-                                        >
-                                            <div className="flex flex-col justify-between gap-4 md:flex-row">
-                                                <div>
-                                                    <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-primary">
-                                                        {
-                                                            appointment.status
-                                                        }
-                                                    </span>
-
-                                                    <h3 className="mt-3 font-display text-xl">
-                                                        {doctor?.name ||
-                                                            "First available doctor"}
-                                                    </h3>
-
-                                                    <p className="mt-1 text-sm text-muted">
-                                                        {appointment.department ||
-                                                            "Any department"}{" "}
-                                                        ·{" "}
-                                                        {
-                                                            appointment.type
-                                                        }
-                                                    </p>
-
-                                                    <p className="mt-3 text-sm">
-                                                        {
-                                                            appointment.reason
-                                                        }
-                                                    </p>
-                                                </div>
-
-                                                <div className="text-sm text-muted">
-                                                    {
-                                                        appointment.date
-                                                    }
-
-                                                    <br />
-
-                                                    {
-                                                        appointment.time
-                                                    }
-                                                </div>
-                                            </div>
-                                        </article>
-                                    );
-                                }
-                            )}
-                        </div>
-                    ) : (
-                        <div className="card-ui mt-5 p-10 text-center">
-                            <CalendarDays
-                                className="mx-auto text-primary"
-                                size={
-                                    36
-                                }
-                            />
-
-                            <h3 className="mt-4 font-display text-xl">
-                                No appointments
-                                yet
-                            </h3>
-
-                            <p className="mt-2 text-sm text-muted">
-                                Your requests
-                                will appear here
-                                after booking.
-                            </p>
-
-                            <Link
-                                to="/appointment"
-                                className="btn-primary mt-5"
-                            >
-                                Book Appointment
-                            </Link>
-                        </div>
-                    )}
-                </div>
-            </div>
-        </section>
-    );
+  return (
+    <>
+      <div className="container-page flex justify-end gap-4 pt-6">
+        <Link className="underline" to="/change-password">Change password</Link>
+        <button className="underline" onClick={logout}>Logout</button>
+      </div>
+      {page}
+    </>
+  );
 }

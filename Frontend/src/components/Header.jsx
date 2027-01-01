@@ -23,6 +23,8 @@ import {
   useAuth,
 } from "../context/AuthContext";
 
+const MORE = ["/services", "/news", "/careers", "/pay-bill"];
+
 const links = [
   [
     "/about",
@@ -39,6 +41,9 @@ const links = [
     "Find a Doctor",
   ],
 
+  ["/services", "Services"],
+  ["/news", "News"],
+  ["/careers", "Careers"],
   [
     "/packages",
     "Health Packages",
@@ -121,8 +126,8 @@ export default function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex">
-          {links.map(
+        <nav className="hidden items-center gap-1 xl:flex">
+          {links.filter(([to]) => !MORE.includes(to)).map(
             ([
               to,
               label,
@@ -143,19 +148,27 @@ export default function Header() {
               </NavLink>
             )
           )}
+          <details className="group relative" onClick={(e) => e.target.closest("a") && e.currentTarget.removeAttribute("open")} onMouseLeave={(e) => e.currentTarget.removeAttribute("open")}>
+            <summary className="cursor-pointer list-none rounded-full px-3 py-2 text-[14px] font-medium transition hover:bg-white/10">More ▾</summary>
+            <div className="absolute right-0 top-full z-50 w-44 rounded-2xl border border-white/10 bg-ink p-2 shadow-2xl">
+              {links.filter(([to]) => MORE.includes(to)).map(([to, label]) => (
+                <NavLink key={to} to={to} className="block rounded-xl px-3 py-2 text-sm hover:bg-white/10">{label}</NavLink>
+              ))}
+            </div>
+          </details>
         </nav>
 
-        <div className="hidden items-center gap-2 sm:flex">
+        <div className="hidden shrink-0 items-center gap-2 sm:flex">
           {user ? (
             <>
-              <span className="hidden text-sm text-zinc-300 xl:inline">
-                Hi,{" "}
-                {
-                  user.fullName.split(
-                    " "
-                  )[0]
-                }
-              </span>
+              <Link
+                to="/dashboard"
+                title="Open my dashboard"
+                className="whitespace-nowrap rounded-full px-3 py-1 text-center text-sm leading-tight text-zinc-200 transition hover:bg-white/10"
+              >
+                Hi, {user.fullName.split(" ")[0]}
+                <span className="block text-[11px] text-primary">My dashboard</span>
+              </Link>
 
               <button
                 onClick={
@@ -188,7 +201,7 @@ export default function Header() {
         </div>
 
         <button
-          className="grid size-11 place-items-center rounded-full border border-white/25 lg:hidden"
+          className="grid size-11 place-items-center rounded-full border border-white/25 xl:hidden"
           onClick={() =>
             setOpen(
               !open
@@ -205,7 +218,7 @@ export default function Header() {
       </div>
 
       {open && (
-        <div className="border-t border-white/10 px-5 pb-5 lg:hidden">
+        <div className="border-t border-white/10 px-5 pb-5 xl:hidden">
           <nav className="container-page flex flex-col gap-1 pt-3">
             {links.map(
               ([
@@ -226,6 +239,14 @@ export default function Header() {
                 </NavLink>
               )
             )}
+
+            <Link
+              onClick={() => setOpen(false)}
+              to={user ? "/dashboard" : "/login"}
+              className="btn-outline-light mt-2 text-center"
+            >
+              {user ? "My Dashboard" : "Login"}
+            </Link>
 
             <Link
               onClick={() =>

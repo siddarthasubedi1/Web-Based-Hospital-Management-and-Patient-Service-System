@@ -233,6 +233,7 @@ export default function Register() {
                         />
                     </label>
 
+<label className="flex gap-2 text-sm"><input type="checkbox" required /> I accept the terms and conditions</label>
                     {error && (
                         <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700 md:col-span-2">
                             {error}

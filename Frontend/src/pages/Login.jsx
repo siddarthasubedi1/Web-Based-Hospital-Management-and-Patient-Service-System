@@ -74,8 +74,7 @@ export default function Login() {
                 <p className="mt-3 text-sm text-muted">
                     Use your email or
                     phone number to
-                    access your local
-                    demo account.
+                    access your account.
                 </p>
 
                 <form

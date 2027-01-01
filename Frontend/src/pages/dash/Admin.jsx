@@ -1,0 +1,82 @@
+import { useState } from "react";
+import { api } from "../../services/api";
+import { List, Shell, act, useApi, when } from "./shared";
+
+const auth = { auth: true };
+const TEXT = ["first_name", "last_name", "email", "phone", "age", "license_number", "qualification", "experience_years"];
+const FILES = ["license_certificate", "degree_certificate", "id_document"];
+const label = (k) => k.replaceAll("_", " ");
+
+function AddDoctor() {
+  const { data: departments } = useApi("/doctors/specializations/");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const body = new FormData(form);
+    if (!body.get("id_document").size) body.delete("id_document");
+    setBusy(true);
+    try {
+      const r = await api.post("/doctors/admin/doctors/", body, auth);
+      setMessage(r.credentials_emailed ? "Doctor added and login details emailed." : "Doctor added, but the email failed. Resend from Django admin.");
+      form.reset();
+    } catch (err) {
+      setMessage(err.message);
+    }
+    setBusy(false);
+  };
+  return (
+    <form onSubmit={submit} className="card-ui grid gap-3 p-6 md:grid-cols-2">
+      <h2 className="font-display text-2xl md:col-span-2">Add doctor</h2>
+      {TEXT.map((k) => <input key={k} name={k} required className="input-ui" placeholder={label(k)} type={["age", "experience_years"].includes(k) ? "number" : k === "email" ? "email" : "text"} />)}
+      <select name="gender" className="input-ui"><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select>
+      <select name="specialization" required className="input-ui">
+        <option value="">Department</option>
+        {departments?.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+      </select>
+      {FILES.map((k) => <label key={k} className="text-sm">{label(k)}<input type="file" name={k} accept=".pdf,.jpg,.jpeg,.png" required={k !== "id_document"} className="input-ui" /></label>)}
+      <button disabled={busy} className="btn-primary md:col-span-2">{busy ? "Saving…" : "Add doctor"}</button>
+      {message && <p className="md:col-span-2">{message}</p>}
+    </form>
+  );
+}
+
+export default function AdminDashboard() {
+  const { data: stats } = useApi("/website/admin/stats/");
+  const patch = (url, body, done) => act(api.patch(url, body, auth), done);
+  return (
+    <Shell title="Admin dashboard">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {stats && Object.entries(stats).filter(([k]) => k !== "revenue").map(([k, v]) => <div key={k} className="card-ui p-4"><b className="text-2xl">{v}</b><br />{label(k)}</div>)}
+      </div>
+      <AddDoctor />
+      <List title="Appointments" path="/staff/appointments/">
+        {(a, reload) => (
+          <>
+            <span><b>{a.patient_name}</b> ({a.patient_phone})<br />{when(a.scheduled_at)}</span>
+            <select className="input-ui w-auto" value={a.status} disabled={["completed", "cancelled"].includes(a.status)} onChange={(e) => patch(`/staff/appointments/${a.id}/`, { status: e.target.value }, reload)}>
+              {["pending", "confirmed", "completed", "cancelled"].map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </>
+        )}
+      </List>
+      <List title="Users" path="/staff/users/">
+        {(u, reload) => (
+          <>
+            <span>{u.first_name} {u.last_name} · {u.role}<br />{u.email} · {u.status}</span>
+            {u.role !== "admin" && <button className="underline" onClick={() => window.confirm("Change this account's access?") && patch(`/staff/users/${u.id}/`, { status: u.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE" }, reload)}>{u.status === "ACTIVE" ? "Suspend" : "Activate"}</button>}
+          </>
+        )}
+      </List>
+      <List title="Messages" path="/staff/messages/">
+        {(m, reload) => (
+          <>
+            <span><b>{m.name}</b> ({m.phone})<br />{m.message}</span>
+            {m.is_handled ? "Handled" : <button className="underline" onClick={() => patch(`/staff/messages/${m.id}/`, { is_handled: true }, reload)}>Mark handled</button>}
+          </>
+        )}
+      </List>
+    </Shell>
+  );
+}
