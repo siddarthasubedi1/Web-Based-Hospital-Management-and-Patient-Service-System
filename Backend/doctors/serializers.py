@@ -3,9 +3,10 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from accounts.models import User
+from accounts.serializers import clean_phone
 from accounts.validators import phone_validator
 
-from .models import Appointment, DoctorProfile, Specialization
+from .models import Appointment, DoctorNotice, DoctorProfile, Specialization
 from .services import create_doctor
 from .slots import is_available
 
@@ -143,6 +144,7 @@ class DoctorAppointmentSerializer(serializers.ModelSerializer):
         return {
             "name": obj.patient_name,
             "phone": obj.patient_phone,
+            "email": obj.patient_email,
             "gender": obj.patient.gender if obj.patient else None,
         }
 
@@ -155,3 +157,67 @@ class DoctorAppointmentSerializer(serializers.ModelSerializer):
         if value != current and value not in allowed.get(current, set()):
             raise serializers.ValidationError(f"Cannot change {current} to {value}.")
         return value
+
+
+class DoctorSelfSerializer(serializers.ModelSerializer):
+    """A doctor's own profile. Only phone, address and photo can be changed."""
+
+    EDITABLE = {"phone", "address", "profile_image"}
+
+    first_name = serializers.CharField(source="user.first_name", read_only=True)
+    last_name = serializers.CharField(source="user.last_name", read_only=True)
+    email = serializers.EmailField(source="user.email", read_only=True)
+    phone = serializers.CharField(source="user.phone")
+    profile_image = serializers.ImageField(source="user.profile_image", required=False)
+    department = serializers.CharField(source="specialization.name", read_only=True)
+    working_hours = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DoctorProfile
+        fields = ("first_name", "last_name", "email", "phone", "address", "profile_image",
+                  "department", "license_number", "qualification", "consultation_fee",
+                  "working_hours")
+        read_only_fields = ("license_number", "qualification", "consultation_fee")
+
+    def get_working_hours(self, obj):
+        return [
+            {"day": s.get_weekday_display(), "start": s.start_time, "end": s.end_time}
+            for s in obj.schedules.all()
+        ]
+
+    def validate(self, attrs):
+        locked = sorted(set(self.initial_data) - self.EDITABLE)
+        if locked:
+            raise serializers.ValidationError(
+                {name: "Only the admin can change this." for name in locked}
+            )
+        return attrs
+
+    def validate_phone(self, value):
+        return clean_phone(value, self.instance.user)
+
+    def validate_profile_image(self, value):
+        if value.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError("Image must be 2 MB or smaller.")
+        return value
+
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop("user", {})
+        for name, value in user_data.items():
+            setattr(instance.user, name, value)
+        if user_data:
+            instance.user.save(update_fields=[*user_data, "updated_at"])
+        return super().update(instance, validated_data)
+
+
+class NoticeSerializer(serializers.ModelSerializer):
+    doctor = serializers.PrimaryKeyRelatedField(
+        queryset=DoctorProfile.objects.filter(user__is_active=True)
+    )
+    doctor_name = serializers.CharField(source="doctor.__str__", read_only=True)
+
+    class Meta:
+        model = DoctorNotice
+        fields = ("id", "doctor", "doctor_name", "kind", "title", "message",
+                  "due_date", "completed_at", "created_at")
+        read_only_fields = ("completed_at",)

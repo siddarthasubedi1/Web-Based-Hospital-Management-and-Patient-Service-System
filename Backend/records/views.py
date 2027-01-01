@@ -61,9 +61,11 @@ class MyRecords(generics.ListAPIView):
 
 
 class LabReportSerializer(serializers.ModelSerializer):
+    patient_name = serializers.CharField(source="patient.get_full_name", read_only=True)
+
     class Meta:
         model = LabReport
-        fields = ("id", "patient", "title", "file", "created_at")
+        fields = ("id", "patient", "patient_name", "title", "file", "created_at")
         extra_kwargs = {"file": {"write_only": True}}
 
 

@@ -5,7 +5,7 @@ from . import views
 router = DefaultRouter()
 for prefix, viewset in (
     ("users", views.UserViewSet), ("doctors", views.DoctorViewSet),
-    ("schedules", views.ScheduleViewSet), ("appointments", views.AppointmentViewSet),
+    ("schedules", views.ScheduleViewSet), ("notices", views.NoticeViewSet), ("appointments", views.AppointmentViewSet),
     ("packages", views.PackageViewSet), ("package-bookings", views.BookingViewSet),
     ("messages", views.MessageViewSet), ("bills", views.BillViewSet),
     ("payments", views.PaymentViewSet),

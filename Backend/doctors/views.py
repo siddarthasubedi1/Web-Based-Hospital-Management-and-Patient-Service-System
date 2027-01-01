@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -13,7 +13,9 @@ from accounts.permissions import IsDoctor, IsHospitalAdmin, IsPatient, PasswordC
 from .models import Appointment, DoctorProfile, Specialization
 from .serializers import (
     DoctorAppointmentSerializer,
+    DoctorSelfSerializer,
     DoctorSerializer,
+    NoticeSerializer,
     PatientAppointmentSerializer,
     PublicDoctorSerializer,
     SpecializationSerializer,
@@ -75,7 +77,22 @@ class DoctorDashboard(APIView):
         active = mine.filter(status__in=["pending", "confirmed"])
         today = active.filter(scheduled_at__date=timezone.localdate())
         upcoming = active.filter(scheduled_at__gte=timezone.now())
+        start = timezone.localdate()
+        days = [start + timedelta(days=n) for n in range(7)]
+        booked = list(mine.exclude(status="cancelled").filter(
+            scheduled_at__date__range=(days[0], days[-1])
+        ).select_related("patient"))
+        hours = list(doctor.schedules.all())
+        week = [{
+            "date": day,
+            "hours": [{"start": h.start_time, "end": h.end_time}
+                      for h in hours if h.weekday == day.weekday()],
+            "appointments": DoctorAppointmentSerializer(
+                [a for a in booked if timezone.localtime(a.scheduled_at).date() == day], many=True
+            ).data,
+        } for day in days]
         return Response({
+            "week": week,
             "profile": DoctorSerializer(doctor).data,
             "specialization": doctor.specialization.name,
             "counts": {
@@ -106,6 +123,36 @@ class DoctorAppointmentDetail(generics.RetrieveUpdateAPIView):
         appointment = serializer.save()
         if appointment.status != before:
             notify_appointment(appointment)
+
+
+class DoctorProfileSelf(generics.RetrieveUpdateAPIView):
+    permission_classes = DOCTOR_ONLY
+    serializer_class = DoctorSelfSerializer
+    http_method_names = ["get", "patch", "head", "options"]
+
+    def get_object(self):
+        return own_profile(self.request.user)
+
+
+class DoctorNoticeList(generics.ListAPIView):
+    permission_classes = DOCTOR_ONLY
+    serializer_class = NoticeSerializer
+
+    def get_queryset(self):
+        return own_profile(self.request.user).notices.all()
+
+
+class DoctorTaskDone(APIView):
+    permission_classes = DOCTOR_ONLY
+
+    def post(self, request, pk):
+        task = generics.get_object_or_404(
+            own_profile(request.user).notices, pk=pk, kind="task"
+        )
+        if not task.completed_at:
+            task.completed_at = timezone.now()
+            task.save(update_fields=["completed_at"])
+        return Response(NoticeSerializer(task).data)
 
 
 class IsGuestOrPatient(BasePermission):

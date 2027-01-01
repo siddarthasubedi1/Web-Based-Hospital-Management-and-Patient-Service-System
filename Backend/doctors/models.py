@@ -88,6 +88,28 @@ class DoctorSchedule(models.Model):
             raise ValidationError("End time must be after start time.")
 
 
+class DoctorNotice(models.Model):
+    """A notice or task the admin sends to one doctor."""
+
+    class Kind(models.TextChoices):
+        NOTICE = "notice", "Notice"
+        TASK = "task", "Task"
+
+    doctor = models.ForeignKey(DoctorProfile, on_delete=models.CASCADE, related_name="notices")
+    kind = models.CharField(max_length=6, choices=Kind.choices, default=Kind.NOTICE)
+    title = models.CharField(max_length=120)
+    message = models.TextField(max_length=2000)
+    due_date = models.DateField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+
+    def __str__(self):
+        return self.title
+
+
 class Appointment(models.Model):
     class Type(models.TextChoices):
         IN_PERSON = "in_person", "In Person"

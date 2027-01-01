@@ -6,7 +6,9 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from .forms import USER_FIELDS, DoctorAdminForm
-from .models import DOCUMENT_FIELDS, Appointment, DoctorProfile, DoctorSchedule, Specialization
+from .models import (
+    DOCUMENT_FIELDS, Appointment, DoctorNotice, DoctorProfile, DoctorSchedule, Specialization,
+)
 from .services import create_doctor, send_credentials
 
 admin.site.register(Specialization)
@@ -15,6 +17,12 @@ admin.site.register(Specialization)
 class ScheduleInline(admin.TabularInline):
     model = DoctorSchedule
     extra = 1
+
+
+@admin.register(DoctorNotice)
+class DoctorNoticeAdmin(admin.ModelAdmin):
+    list_display = ("title", "doctor", "kind", "due_date", "completed_at")
+    list_filter = ("kind",)
 
 
 @admin.register(Appointment)

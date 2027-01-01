@@ -8,8 +8,9 @@ from accounts.models import User
 from accounts.permissions import IsHospitalAdmin
 from accounts.sessions import end_all_sessions
 from billing.models import Bill, Payment
-from doctors.models import Appointment, DoctorProfile, DoctorSchedule
+from doctors.models import Appointment, DoctorNotice, DoctorProfile, DoctorSchedule
 from doctors.notifications import notify_appointment
+from doctors.serializers import NoticeSerializer
 from website.models import ContactMessage, HealthPackage, PackageBooking
 
 
@@ -78,6 +79,13 @@ class ScheduleSerializer(ScheduleBase):
 class ScheduleViewSet(Manageable):
     queryset = DoctorSchedule.objects.order_by("doctor", "weekday", "start_time")
     serializer_class = ScheduleSerializer
+
+
+class NoticeViewSet(mixins.CreateModelMixin, mixins.DestroyModelMixin, AdminViewSet):
+    """Send a notice or task to one doctor, or withdraw it."""
+
+    queryset = DoctorNotice.objects.select_related("doctor__user", "doctor__specialization")
+    serializer_class = NoticeSerializer
 
 
 class AppointmentViewSet(Editable):

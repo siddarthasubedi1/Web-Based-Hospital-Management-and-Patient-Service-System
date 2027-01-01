@@ -10,6 +10,9 @@ urlpatterns = [
     path("doctor/dashboard/", views.DoctorDashboard.as_view(), name="doctor-dashboard"),
     path("doctor/appointments/", views.DoctorAppointmentList.as_view(), name="doctor-appointments"),
     path("doctor/appointments/<int:pk>/", views.DoctorAppointmentDetail.as_view(), name="doctor-appointment"),
+    path("doctor/profile/", views.DoctorProfileSelf.as_view(), name="doctor-profile"),
+    path("doctor/notices/", views.DoctorNoticeList.as_view(), name="doctor-notices"),
+    path("doctor/notices/<int:pk>/done/", views.DoctorTaskDone.as_view(), name="doctor-task-done"),
     path("appointments/", views.PatientAppointmentList.as_view(), name="appointments"),
     path("appointments/<int:pk>/cancel/", views.PatientAppointmentCancel.as_view(), name="cancel-appointment"),
 ]
