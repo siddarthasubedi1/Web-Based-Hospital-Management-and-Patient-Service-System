@@ -5,6 +5,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
+from django.core import signing
+from django.core.cache import cache
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import transaction
@@ -18,8 +20,13 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from doctors.models import Appointment
+from website.models import PackageBooking
+
+from .emails import VERIFY_SALT, send_verification
 from .models import PasswordResetToken, User
-from .permissions import get_role
+from .permissions import IsPatient, get_role
+from .sessions import end_all_sessions
 from .serializers import (
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
@@ -52,6 +59,8 @@ def user_payload(user):
         "is_staff": user.is_staff,
         "is_superuser": user.is_superuser,
         "must_change_password": user.must_change_password,
+        "email_verified": user.email_verified,
+        "profile_image": user.profile_image.url if user.profile_image else None,
     }
 
 
@@ -63,6 +72,7 @@ class UserRegistrationView(APIView):
         serializer = UserRegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        send_verification(user)
         return Response(
             {
                 "message": "Registration successful.",
@@ -121,6 +131,7 @@ class UserPasswordChangeView(APIView):
         user.set_password(serializer.validated_data["password"])
         user.must_change_password = False
         user.save(update_fields=["password", "must_change_password", "updated_at"])
+        end_all_sessions(user)
         audit.info("password_changed user=%s", user.pk)
         # Older tokens are revoked (CHECK_REVOKE_TOKEN), so the client must log in again.
         return Response(
@@ -224,7 +235,73 @@ class PasswordResetConfirmView(APIView):
         user.set_password(serializer.validated_data["password"])
         user.must_change_password = False
         user.save(update_fields=["password", "must_change_password", "updated_at"])
+        user.email_verified = True  # the link proves they own the inbox
+        user.save(update_fields=["email_verified"])
+        link_guest_bookings(user)
+        end_all_sessions(user)
+        cache.delete("login-fail:" + hashlib.sha256(user.email.encode()).hexdigest())
         record.used_at = timezone.now()
         record.save(update_fields=["used_at"])
         audit.info("password_reset user=%s", user.pk)
         return Response({"message": "Password updated. You can now log in."})
+
+
+def link_guest_bookings(user):
+    """After the email is proven, attach bookings made with it as a guest."""
+    if user.role != User.Role.PATIENT:
+        return
+    for model, field in ((Appointment, "patient_email"), (PackageBooking, "email")):
+        model.objects.filter(patient__isnull=True, **{f"{field}__iexact": user.email}).update(
+            patient=user
+        )
+
+
+class VerifyEmailView(APIView):
+    permission_classes = [AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        try:
+            data = signing.loads(
+                str(request.data.get("token", "")), salt=VERIFY_SALT, max_age=86400
+            )
+            user = User.objects.get(pk=data["user"], email=data["email"], is_active=True)
+        except (signing.BadSignature, User.DoesNotExist, KeyError):
+            raise ValidationError({"token": "This link is invalid or has expired."})
+        user.email_verified = True
+        user.save(update_fields=["email_verified", "updated_at"])
+        link_guest_bookings(user)
+        return Response({"message": "Email confirmed."})
+
+
+class ResendVerificationView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        if not request.user.email_verified:
+            send_verification(request.user)
+        return Response({"message": "Check your inbox."})
+
+
+class LogoutAllView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        end_all_sessions(request.user)
+        return Response({"message": "Logged out on all devices."})
+
+
+class DeactivateAccountView(APIView):
+    """A patient closes their own account. Medical history is kept."""
+
+    permission_classes = [IsAuthenticated, IsPatient]
+    throttle_scope = "password_change"
+
+    def post(self, request):
+        if not request.user.check_password(str(request.data.get("password", ""))):
+            raise ValidationError({"password": "Incorrect password."})
+        request.user.status = User.Status.DEACTIVATED
+        request.user.save(update_fields=["status", "updated_at"])
+        end_all_sessions(request.user)
+        return Response({"message": "Account deactivated."})

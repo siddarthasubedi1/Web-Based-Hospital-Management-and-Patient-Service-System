@@ -1,6 +1,10 @@
 from django.urls import path
 
 from .views import (
+    DeactivateAccountView,
+    LogoutAllView,
+    ResendVerificationView,
+    VerifyEmailView,
     AuthTokenRefreshView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
@@ -23,5 +27,9 @@ urlpatterns = [
         name="password-reset-confirm",
     ),
     path("token/refresh/", AuthTokenRefreshView.as_view(), name="token-refresh"),
+    path("verify-email/", VerifyEmailView.as_view(), name="verify-email"),
+    path("resend-verification/", ResendVerificationView.as_view(), name="resend-verification"),
+    path("logout-all/", LogoutAllView.as_view(), name="logout-all"),
+    path("deactivate/", DeactivateAccountView.as_view(), name="deactivate"),
     path("logout/", UserLogoutView.as_view(), name="logout"),
 ]

@@ -36,6 +36,8 @@ INSTALLED_APPS = [
     "records",
     "website",
     "billing",
+    "notifications",
+    "staff",
 ]
 
 MIDDLEWARE = [

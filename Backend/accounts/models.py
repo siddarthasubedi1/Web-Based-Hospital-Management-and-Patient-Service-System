@@ -79,6 +79,7 @@ class User(AbstractUser):
     username = None
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.PATIENT)
     must_change_password = models.BooleanField(default=False)
+    email_verified = models.BooleanField(default=False)
     updated_at = models.DateTimeField(auto_now=True)
     email = models.EmailField(unique=True, max_length=255)
     first_name = models.CharField(max_length=30)

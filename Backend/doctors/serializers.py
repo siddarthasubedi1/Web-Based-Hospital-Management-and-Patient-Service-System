@@ -7,6 +7,7 @@ from accounts.validators import phone_validator
 
 from .models import Appointment, DoctorProfile, Specialization
 from .services import create_doctor
+from .slots import is_available
 
 
 class SpecializationSerializer(serializers.ModelSerializer):
@@ -21,7 +22,16 @@ class PublicDoctorSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = DoctorProfile
-        fields = ("id", "name", "specialization", "qualification", "experience_years")
+        fields = ("id", "name", "specialization", "title", "qualification",
+                  "experience_years", "languages", "consultation_fee", "schedules")
+
+    schedules = serializers.SerializerMethodField()
+
+    def get_schedules(self, obj):
+        return [
+            {"day": s.get_weekday_display(), "start": s.start_time, "end": s.end_time}
+            for s in obj.schedules.all()
+        ]
 
     def get_name(self, obj):
         return f"Dr. {obj.user.first_name} {obj.user.last_name}"
@@ -44,7 +54,7 @@ class DoctorSerializer(serializers.ModelSerializer):
         fields = (
             "id", "first_name", "last_name", "email", "phone", "gender", "age",
             "specialization", "license_number", "qualification", "experience_years",
-            "address", "license_certificate", "degree_certificate", "id_document",
+            "address", "title", "languages", "consultation_fee", "license_certificate", "degree_certificate", "id_document",
         )
         extra_kwargs = {
             name: {"write_only": True}
@@ -62,15 +72,26 @@ class DoctorSerializer(serializers.ModelSerializer):
 
 
 class PatientAppointmentSerializer(serializers.ModelSerializer):
+    """Booking by a logged-in patient or a guest."""
+
     doctor_name = serializers.CharField(source="doctor.__str__", read_only=True)
     doctor = serializers.PrimaryKeyRelatedField(
-        queryset=DoctorProfile.objects.filter(user__is_active=True)
+        queryset=DoctorProfile.objects.filter(user__is_active=True), required=False
+    )
+    department = serializers.PrimaryKeyRelatedField(
+        queryset=Specialization.objects.all(), required=False, write_only=True
     )
 
     class Meta:
         model = Appointment
-        fields = ("id", "doctor", "doctor_name", "scheduled_at", "reason", "status")
+        fields = (
+            "id", "doctor", "doctor_name", "department", "patient_name", "patient_phone",
+            "patient_email", "appointment_type", "scheduled_at", "reason", "status",
+        )
         read_only_fields = ("status",)
+        extra_kwargs = {
+            f: {"required": False} for f in ("patient_name", "patient_phone", "patient_email")
+        }
         validators = []
 
     def validate_scheduled_at(self, value):
@@ -79,11 +100,34 @@ class PatientAppointmentSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        taken = Appointment.objects.filter(
-            doctor=attrs["doctor"], scheduled_at=attrs["scheduled_at"]
-        ).exclude(status=Appointment.Status.CANCELLED)
-        if taken.exists():
-            raise serializers.ValidationError({"scheduled_at": "This slot is already booked."})
+        user = self.context["request"].user
+        if user.is_authenticated:
+            attrs.setdefault("patient_name", f"{user.first_name} {user.last_name}")
+            attrs.setdefault("patient_phone", user.phone or "")
+            attrs.setdefault("patient_email", user.email)
+        missing = {
+            f: "This field is required."
+            for f in ("patient_name", "patient_phone", "patient_email")
+            if not attrs.get(f)
+        }
+        if missing:
+            raise serializers.ValidationError(missing)
+
+        when = attrs["scheduled_at"]
+        department = attrs.pop("department", None)
+        doctor = attrs.get("doctor")
+        if doctor:
+            if department and doctor.specialization != department:
+                raise serializers.ValidationError({"doctor": "Not in this department."})
+            if not is_available(doctor, when):
+                raise serializers.ValidationError({"scheduled_at": "This slot is not available."})
+        else:  # "First available"
+            doctors = DoctorProfile.objects.filter(user__is_active=True).order_by("id")
+            if department:
+                doctors = doctors.filter(specialization=department)
+            attrs["doctor"] = next((d for d in doctors if is_available(d, when)), None)
+            if not attrs["doctor"]:
+                raise serializers.ValidationError({"scheduled_at": "No doctor is free then."})
         return attrs
 
 
@@ -92,12 +136,15 @@ class DoctorAppointmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Appointment
-        fields = ("id", "patient", "scheduled_at", "reason", "status", "doctor_notes")
-        read_only_fields = ("scheduled_at", "reason")
+        fields = ("id", "patient", "appointment_type", "scheduled_at", "reason", "status", "doctor_notes")
+        read_only_fields = ("scheduled_at", "reason", "appointment_type")
 
     def get_patient(self, obj):
-        p = obj.patient
-        return {"name": f"{p.first_name} {p.last_name}", "phone": p.phone, "gender": p.gender}
+        return {
+            "name": obj.patient_name,
+            "phone": obj.patient_phone,
+            "gender": obj.patient.gender if obj.patient else None,
+        }
 
     def validate_status(self, value):
         allowed = {

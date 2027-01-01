@@ -6,20 +6,26 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from .forms import USER_FIELDS, DoctorAdminForm
-from .models import DOCUMENT_FIELDS, Appointment, DoctorProfile, Specialization
+from .models import DOCUMENT_FIELDS, Appointment, DoctorProfile, DoctorSchedule, Specialization
 from .services import create_doctor, send_credentials
 
 admin.site.register(Specialization)
 
 
+class ScheduleInline(admin.TabularInline):
+    model = DoctorSchedule
+    extra = 1
+
+
 @admin.register(Appointment)
 class AppointmentAdmin(admin.ModelAdmin):
-    list_display = ("patient", "doctor", "scheduled_at", "status")
+    list_display = ("patient_name", "patient_phone", "doctor", "scheduled_at", "status")
     list_filter = ("status", "doctor__specialization")
 
 
 @admin.register(DoctorProfile)
 class DoctorProfileAdmin(admin.ModelAdmin):
+    inlines = (ScheduleInline,)
     form = DoctorAdminForm
     list_display = ("__str__", "user", "license_number")
     list_filter = ("specialization",)
@@ -29,7 +35,8 @@ class DoctorProfileAdmin(admin.ModelAdmin):
 
     def get_fields(self, request, obj=None):
         fields = [*USER_FIELDS, "age", "specialization", "license_number",
-                  "qualification", "experience_years", "address", *DOCUMENT_FIELDS]
+                  "qualification", "experience_years", "address", "title", "languages",
+                  "consultation_fee", *DOCUMENT_FIELDS]
         return fields + ["documents"] if obj else fields
 
     def save_model(self, request, obj, form, change):

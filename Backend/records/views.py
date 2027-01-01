@@ -1,13 +1,20 @@
+from django.http import FileResponse
 from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsDoctor, IsPatient, PasswordChanged
+from accounts.permissions import (
+    IsDoctor,
+    IsHospitalAdmin,
+    IsPatient,
+    PasswordChanged,
+    get_role,
+)
 from doctors.models import Appointment
 
-from .models import MedicalRecord
+from .models import LabReport, MedicalRecord
 
 
 class RecordSerializer(serializers.ModelSerializer):
@@ -51,3 +58,43 @@ class MyRecords(generics.ListAPIView):
 
     def get_queryset(self):
         return MedicalRecord.objects.filter(appointment__patient=self.request.user)
+
+
+class LabReportSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LabReport
+        fields = ("id", "patient", "title", "file", "created_at")
+        extra_kwargs = {"file": {"write_only": True}}
+
+
+def visible_reports(user):
+    """Patients see their own, doctors see their patients', admins see all."""
+    role = get_role(user)
+    if role == "admin":
+        return LabReport.objects.all()
+    if role == "patient":
+        return LabReport.objects.filter(patient=user)
+    if user.must_change_password:
+        return LabReport.objects.none()
+    mine = Appointment.objects.filter(
+        doctor__user=user, status__in=["confirmed", "completed"]
+    ).values("patient_id")
+    return LabReport.objects.filter(patient_id__in=mine)
+
+
+class LabReportList(generics.ListCreateAPIView):
+    serializer_class = LabReportSerializer
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), IsHospitalAdmin()]
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        return visible_reports(self.request.user)
+
+
+class LabReportDownload(APIView):
+    def get(self, request, pk):
+        report = generics.get_object_or_404(visible_reports(request.user), pk=pk)
+        return FileResponse(report.file.open("rb"), as_attachment=True)

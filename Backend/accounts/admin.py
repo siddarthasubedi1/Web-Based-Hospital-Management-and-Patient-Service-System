@@ -12,7 +12,7 @@ class UserAdmin(DjangoUserAdmin):
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("Personal information", {"fields": ("first_name", "last_name", "phone", "gender", "profile_image")}),
-        ("Hospital role", {"fields": ("role", "status", "status_reason", "must_change_password")}),
+        ("Hospital role", {"fields": ("role", "status", "status_reason", "must_change_password", "email_verified")}),
         ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
     )

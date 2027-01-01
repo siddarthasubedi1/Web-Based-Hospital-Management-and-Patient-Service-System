@@ -50,6 +50,9 @@ class DoctorProfile(models.Model):
     qualification = models.CharField(max_length=200)
     experience_years = models.PositiveSmallIntegerField(default=0)
     address = models.CharField(max_length=255, blank=True)
+    title = models.CharField("Specialty title", max_length=100, blank=True)
+    languages = models.CharField(max_length=100, blank=True, help_text="Comma separated")
+    consultation_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     license_certificate = document_field()
     degree_certificate = document_field()
     id_document = document_field(blank=True)
@@ -59,7 +62,37 @@ class DoctorProfile(models.Model):
         return f"Dr. {self.user.first_name} {self.user.last_name} ({self.specialization})"
 
 
+class DoctorSchedule(models.Model):
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0
+        TUESDAY = 1
+        WEDNESDAY = 2
+        THURSDAY = 3
+        FRIDAY = 4
+        SATURDAY = 5
+        SUNDAY = 6
+
+    doctor = models.ForeignKey(DoctorProfile, on_delete=models.CASCADE, related_name="schedules")
+    weekday = models.PositiveSmallIntegerField(choices=Weekday.choices)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    slot_minutes = models.PositiveSmallIntegerField(
+        default=30, validators=[MinValueValidator(5), MaxValueValidator(240)]
+    )
+
+    class Meta:
+        ordering = ("weekday", "start_time")
+
+    def clean(self):
+        if self.start_time and self.end_time and self.start_time >= self.end_time:
+            raise ValidationError("End time must be after start time.")
+
+
 class Appointment(models.Model):
+    class Type(models.TextChoices):
+        IN_PERSON = "in_person", "In Person"
+        ONLINE = "online", "Online Consultation"
+
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         CONFIRMED = "confirmed", "Confirmed"
@@ -67,8 +100,13 @@ class Appointment(models.Model):
         CANCELLED = "cancelled", "Cancelled"
 
     patient = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="appointments"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="appointments",
+        null=True, blank=True,  # empty for guest bookings
     )
+    patient_name = models.CharField(max_length=100, default="")
+    patient_phone = models.CharField(max_length=20, default="")
+    patient_email = models.EmailField(default="")
+    appointment_type = models.CharField(max_length=10, choices=Type.choices, default=Type.IN_PERSON)
     doctor = models.ForeignKey(
         DoctorProfile, on_delete=models.PROTECT, related_name="appointments"
     )

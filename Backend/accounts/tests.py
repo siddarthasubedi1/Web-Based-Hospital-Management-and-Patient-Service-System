@@ -64,7 +64,7 @@ class HospitalFlowTests(APITestCase):
         self.login("p@x.com", PASSWORD)
         booking = {"doctor": DoctorProfile.objects.get(user__email="doc2@x.com").pk,
                    "scheduled_at": (timezone.now() + timedelta(days=1)).isoformat(),
-                   "reason": "Chest pain"}
+                   "reason": "Chest pain", "patient_phone": "9800000009"}
         r = self.client.post(reverse("appointments"), booking)
         self.assertEqual(r.status_code, 201, r.data)
         other_id = r.data["id"]
@@ -79,7 +79,9 @@ class HospitalFlowTests(APITestCase):
 
     def test_django_admin_form_creates_doctor(self):
         self.client.force_login(self.admin)
-        r = self.client.post(reverse("admin:doctors_doctorprofile_add"), self.doctor_data(3))
+        data = {**self.doctor_data(3), "consultation_fee": 500,
+                "schedules-TOTAL_FORMS": 0, "schedules-INITIAL_FORMS": 0}
+        r = self.client.post(reverse("admin:doctors_doctorprofile_add"), data)
         self.assertEqual(r.status_code, 302, r.content[-2000:])
         doctor = DoctorProfile.objects.get(user__email="doc3@x.com")
         self.assertEqual(doctor.user.role, "doctor")

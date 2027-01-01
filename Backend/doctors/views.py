@@ -1,12 +1,14 @@
+from datetime import date
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.permissions import IsDoctor, IsHospitalAdmin, IsPatient, PasswordChanged
+from accounts.permissions import IsDoctor, IsHospitalAdmin, IsPatient, PasswordChanged, get_role
 
 from .models import Appointment, DoctorProfile, Specialization
 from .serializers import (
@@ -16,7 +18,9 @@ from .serializers import (
     PublicDoctorSerializer,
     SpecializationSerializer,
 )
+from .notifications import notify_appointment
 from .services import send_credentials
+from .slots import free_slots
 
 DOCTOR_ONLY = [IsAuthenticated, IsDoctor, PasswordChanged]
 
@@ -38,7 +42,7 @@ class PublicDoctorList(generics.ListAPIView):
     def get_queryset(self):
         doctors = DoctorProfile.objects.filter(user__is_active=True).select_related(
             "user", "specialization"
-        ).order_by("id")
+        ).prefetch_related("schedules").order_by("id")
         wanted = self.request.query_params.get("specialization")
         return doctors.filter(specialization__name__iexact=wanted) if wanted else doctors
 
@@ -97,10 +101,42 @@ class DoctorAppointmentDetail(generics.RetrieveUpdateAPIView):
     serializer_class = DoctorAppointmentSerializer
     get_queryset = DoctorAppointmentList.get_queryset
 
+    def perform_update(self, serializer):
+        before = serializer.instance.status
+        appointment = serializer.save()
+        if appointment.status != before:
+            notify_appointment(appointment)
+
+
+class IsGuestOrPatient(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        return not user.is_authenticated or get_role(user) == "patient"
+
+
+class DoctorSlots(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk):
+        doctor = generics.get_object_or_404(DoctorProfile, pk=pk, user__is_active=True)
+        try:
+            day = date.fromisoformat(request.query_params.get("date", ""))
+        except ValueError:
+            raise ValidationError({"date": "Use YYYY-MM-DD."})
+        return Response({"date": day, "slots": free_slots(doctor, day)})
+
 
 class PatientAppointmentList(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated, IsPatient]
     serializer_class = PatientAppointmentSerializer
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsGuestOrPatient()]
+        return [IsAuthenticated(), IsPatient()]
+
+    def get_throttles(self):
+        self.throttle_scope = "booking" if self.request.method == "POST" else None
+        return super().get_throttles()
 
     def get_queryset(self):
         return self.request.user.appointments.select_related(
@@ -110,9 +146,11 @@ class PatientAppointmentList(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         try:
             with transaction.atomic():
-                serializer.save(patient=self.request.user)
+                user = self.request.user
+                appointment = serializer.save(patient=user if user.is_authenticated else None)
         except IntegrityError:
             raise ValidationError({"scheduled_at": "This slot is already booked."})
+        notify_appointment(appointment)
 
 
 class PatientAppointmentCancel(APIView):
@@ -124,4 +162,5 @@ class PatientAppointmentCancel(APIView):
             raise ValidationError({"detail": "This appointment cannot be cancelled."})
         appointment.status = Appointment.Status.CANCELLED
         appointment.save(update_fields=["status"])
+        notify_appointment(appointment)
         return Response({"message": "Appointment cancelled."})
