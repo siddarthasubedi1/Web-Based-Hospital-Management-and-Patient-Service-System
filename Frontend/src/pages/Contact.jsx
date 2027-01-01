@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import PageHero from "../components/PageHero";
+import { api } from "../services/api";
 
 import {
     HOSPITAL,
@@ -20,6 +21,20 @@ export default function Contact() {
         sent,
         setSent,
     ] = useState(false);
+
+    const [state, setState] = useState({ busy: false, error: "" });
+
+    const submit = async (event) => {
+        event.preventDefault();
+        setState({ busy: true, error: "" });
+        try {
+            await api.post("/website/contact/", Object.fromEntries(new FormData(event.target)));
+            setSent(true);
+            setState({ busy: false, error: "" });
+        } catch (err) {
+            setState({ busy: false, error: err.message });
+        }
+    };
 
     const info = [
         [
@@ -140,15 +155,7 @@ export default function Contact() {
                     </div>
                 ) : (
                     <form
-                        onSubmit={(
-                            event
-                        ) => {
-                            event.preventDefault();
-
-                            setSent(
-                                true
-                            );
-                        }}
+                        onSubmit={submit}
                         className="card-ui grid gap-5 p-7"
                     >
                         <h2 className="font-display text-3xl">
@@ -158,6 +165,8 @@ export default function Contact() {
                         <input
                             className="input-ui"
                             required
+                            name="name"
+                            aria-label="Full name"
                             placeholder="Full name"
                         />
 
@@ -165,23 +174,31 @@ export default function Contact() {
                             className="input-ui"
                             type="email"
                             required
+                            name="email"
+                            aria-label="Email"
                             placeholder="Email"
                         />
 
                         <input
                             className="input-ui"
                             required
+                            name="phone"
+                            aria-label="Phone"
                             placeholder="Phone"
                         />
 
                         <textarea
                             className="input-ui min-h-36"
                             required
+                            name="message"
+                            aria-label="How can we help?"
                             placeholder="How can we help?"
                         />
 
-                        <button className="btn-primary">
-                            Send Message
+                        {state.error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
+
+                        <button disabled={state.busy} className="btn-primary disabled:opacity-60">
+                            {state.busy ? "Sending…" : "Send Message"}
                         </button>
                     </form>
                 )}

@@ -12,6 +12,7 @@ urlpatterns = [
     path("billing/", include("billing.urls")),
     path("notifications/", include("notifications.urls")),
     path("staff/", include("staff.urls")),
+    path("content/", include("content.urls")),
 ]
 
 if settings.DEBUG:  # profile pictures during development

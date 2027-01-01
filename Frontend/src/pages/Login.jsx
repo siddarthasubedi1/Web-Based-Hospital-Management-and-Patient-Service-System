@@ -19,6 +19,8 @@ export default function Login() {
     const navigate =
         useNavigate();
 
+    const [busy, setBusy] = useState(false);
+
     const [
         identifier,
         setIdentifier,
@@ -42,6 +44,8 @@ export default function Login() {
 
             setError("");
 
+            setBusy(true);
+
             try {
                 await login(
                     identifier,
@@ -57,6 +61,8 @@ export default function Login() {
                 setError(
                     err.message
                 );
+            } finally {
+                setBusy(false);
             }
         };
 
@@ -127,14 +133,16 @@ export default function Login() {
                     </label>
 
                     {error && (
-                        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
                             {error}
                         </p>
                     )}
 
-                    <button className="btn-primary w-full">
-                        Login
+                    <button disabled={busy} className="btn-primary w-full disabled:opacity-60">
+                        {busy ? "Logging in…" : "Login"}
                     </button>
+
+                    <Link className="block text-center text-sm font-semibold text-primary" to="/forgot-password">Forgot password?</Link>
                 </form>
 
                 <p className="mt-5 text-center text-sm text-muted">

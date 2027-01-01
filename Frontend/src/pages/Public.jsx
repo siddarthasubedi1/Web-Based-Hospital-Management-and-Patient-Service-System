@@ -1,17 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import PageHero from "../components/PageHero";
 import { api } from "../services/api";
-
-function useList(path) {
-  const [state, setState] = useState({ items: [], status: "Loading…" });
-  useEffect(() => {
-    api.get(path)
-      .then((items) => setState({ items, status: items.length ? "" : "Nothing to show yet." }))
-      .catch((e) => setState({ items: [], status: e.message }));
-  }, [path]);
-  return state;
-}
+import { useList } from "../services/useList";
 
 function Grid({ title, eyebrow, intro, status, children }) {
   return (
@@ -71,20 +62,6 @@ export function Departments() {
   );
 }
 
-export function Doctors() {
-  const [params] = useSearchParams();
-  const department = params.get("department");
-  const [search, setSearch] = useState("");
-  const { items, status } = useList("/doctors/doctors/");
-  const shown = items.filter((d) => (!department || d.specialization === department) && `${d.name} ${d.specialization}`.toLowerCase().includes(search.toLowerCase()));
-  return (
-    <Grid eyebrow="Our specialists" title={department || "Find a doctor"} status={status} intro="Search by name or department.">
-      <input className="input-ui sm:col-span-2 lg:col-span-3" aria-label="Search doctors" placeholder="Search doctors" value={search} onChange={(e) => setSearch(e.target.value)} />
-      {shown.map((d) => <Card key={d.id} title={d.name}><p>{d.title || d.specialization}</p><p className="text-sm text-muted">{d.qualification} · {d.experience_years} years<br />{d.languages}</p><Link className="btn-primary mt-auto text-center" to="/appointment">Book appointment</Link></Card>)}
-    </Grid>
-  );
-}
-
 export function Packages() {
   const { items, status } = useList("/website/packages/");
   const [chosen, setChosen] = useState(null);
@@ -139,16 +116,5 @@ export function Careers() {
         </Card>
       ))}
     </Grid>
-  );
-}
-
-export function Contact() {
-  return (
-    <>
-      <PageHero eyebrow="Reach us" title="Contact us">We are open 24 hours, every day.</PageHero>
-      <section className="card-ui reveal container-page my-10 max-w-xl p-6">
-        <SendForm path="/website/contact/" fields={[...PERSON, ["email", "Email", "email"], ["message", "Your message", "area"]]} />
-      </section>
-    </>
   );
 }

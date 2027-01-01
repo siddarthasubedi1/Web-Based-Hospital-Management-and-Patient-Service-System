@@ -10,7 +10,12 @@ import {
   HOSPITAL,
 } from "../data/hospitalData";
 
+import { useList } from "../services/useList";
+
 export default function Footer() {
+  const departments = useList("/doctors/specializations/").items;
+  const social = HOSPITAL.social.filter((item) => item.url);
+
   return (
     <footer className="bg-ink text-zinc-300">
       <div className="container-page grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
@@ -27,34 +32,17 @@ export default function Footer() {
             since 1988.
           </p>
 
-          {/* Social Media */}
-          <div className="mt-6 flex gap-3">
-
-            <a
-              href="#"
-              aria-label="Facebook"
-              className="grid size-11 place-items-center rounded-full border border-white/20 text-sm font-bold hover:bg-white/10"
-            >
-              f
-            </a>
-
-            <a
-              href="#"
-              aria-label="Instagram"
-              className="grid size-11 place-items-center rounded-full border border-white/20 text-sm font-bold hover:bg-white/10"
-            >
-              IG
-            </a>
-
-            <a
-              href="#"
-              aria-label="YouTube"
-              className="grid size-11 place-items-center rounded-full border border-white/20 text-xs font-bold hover:bg-white/10"
-            >
-              YT
-            </a>
-
-          </div>
+          {/* Social Media: shown once a real address is set in hospitalData.js */}
+          {social.length > 0 && (
+            <div className="mt-6 flex gap-3">
+              {social.map((item) => (
+                <a key={item.name} href={item.url} target="_blank" rel="noreferrer" aria-label={item.name}
+                  className="grid size-11 place-items-center rounded-full border border-white/20 text-sm font-bold hover:bg-white/10">
+                  {item.short}
+                </a>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Quick Links */}
@@ -66,6 +54,18 @@ export default function Footer() {
           <div className="mt-5 flex flex-col gap-3 text-sm">
             <Link to="/about">
               About Us
+            </Link>
+
+            <Link to="/departments">
+              Departments
+            </Link>
+
+            <Link to="/news">
+              News
+            </Link>
+
+            <Link to="/testimonials">
+              Testimonials
             </Link>
 
             <Link to="/doctors">
@@ -97,12 +97,10 @@ export default function Footer() {
           </h4>
 
           <div className="mt-5 flex flex-col gap-3 text-sm">
-            <span>Cardiology</span>
-            <span>Neurology</span>
-            <span>Oncology</span>
-            <span>Orthopedics</span>
-            <span>Gastroenterology</span>
-            <span>Nephrology</span>
+            {departments.slice(0, 6).map((d) => (
+              <Link key={d.id} to={`/doctors?department=${encodeURIComponent(d.name)}`}>{d.name}</Link>
+            ))}
+            <Link to="/departments" className="font-semibold text-primary">All departments</Link>
           </div>
         </div>
 

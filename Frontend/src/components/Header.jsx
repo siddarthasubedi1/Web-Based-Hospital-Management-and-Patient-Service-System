@@ -23,7 +23,7 @@ import {
   useAuth,
 } from "../context/AuthContext";
 
-const MORE = ["/services", "/news", "/careers", "/pay-bill"];
+const MORE = ["/services", "/news", "/testimonials", "/careers", "/pay-bill"];
 
 const links = [
   [
@@ -43,6 +43,7 @@ const links = [
 
   ["/services", "Services"],
   ["/news", "News"],
+  ["/testimonials", "Testimonials"],
   ["/careers", "Careers"],
   [
     "/packages",

@@ -16,6 +16,13 @@ export const HOSPITAL = {
 
   email:
     "care@greenpasturehospital.org",
+
+  // Add each page's full address to show its icon in the footer.
+  social: [
+    { name: "Facebook", short: "f", url: "" },
+    { name: "Instagram", short: "IG", url: "" },
+    { name: "YouTube", short: "YT", url: "" },
+  ],
 };
 
 export const DEPARTMENTS = [

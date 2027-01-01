@@ -19,7 +19,12 @@ import Register from "./pages/Register";
 import Dashboard from "./pages/Dashboard";
 import PayBill from "./pages/PayBill";
 import ChangePassword from "./pages/ChangePassword";
-import { Careers, Contact, Departments, Doctors, News, Packages, Services } from "./pages/Public";
+import { Careers, Departments, News, Packages, Services } from "./pages/Public";
+import Contact from "./pages/Contact";
+import Doctors from "./pages/Doctors";
+import Testimonials from "./pages/Testimonials";
+import Profile from "./pages/account/Profile";
+import { ForgotPassword, ResetPassword, VerifyEmail } from "./pages/account/Recovery";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -96,6 +101,12 @@ export default function App() {
           <Route path="/news" element={<News />} />
 
           <Route path="/careers" element={<Careers />} />
+
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/testimonials" element={<Testimonials />} />
 
           <Route path="/doctor/*" element={<Navigate to="/login" replace />} />
 

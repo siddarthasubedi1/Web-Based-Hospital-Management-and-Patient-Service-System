@@ -17,13 +17,27 @@ function refreshTokens() {
   return refreshing;
 }
 
+const FIELD_NAMES = { password2: "Confirm password", old_password: "Current password" };
+
+// "Phone: This field is required." instead of a message with no field name.
+function errorText(data, status) {
+  if (status >= 500) return "Something went wrong on our side. Please try again.";
+  return Object.entries(data).map(([key, value]) => {
+    const text = [value].flat(2).join(" ");
+    if (["detail", "non_field_errors", "code", "token"].includes(key)) return key === "code" ? "" : text;
+    const name = FIELD_NAMES[key] || key.charAt(0).toUpperCase() + key.slice(1).replaceAll("_", " ");
+    return `${name}: ${text}`;
+  }).filter(Boolean).join(" ") || "Request failed.";
+}
+
 async function request(method, path, body, opts = {}) {
   const { auth = false, retry = true, blob = false } = opts;
   const headers = {};
   const isForm = body instanceof FormData;
   if (body && !isForm) headers["Content-Type"] = "application/json";
   if (auth && tokens.access) headers.Authorization = `Bearer ${tokens.access}`;
-  const res = await fetch(Api_Url + path, { method, headers, body: isForm ? body : body && JSON.stringify(body) });
+  const res = await fetch(Api_Url + path, { method, headers, body: isForm ? body : body && JSON.stringify(body) })
+    .catch(() => { throw new Error("Can't reach the server. Check your connection and try again."); });
   if (res.status === 401 && auth && retry && tokens.refresh) {
     await refreshTokens();
     return request(method, path, body, { ...opts, retry: false });
@@ -31,7 +45,7 @@ async function request(method, path, body, opts = {}) {
   if (res.ok && blob) return res.blob();
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const error = new Error(Object.values(data).flat(2).join(" ") || "Request failed.");
+    const error = new Error(errorText(data, res.status));
     error.status = res.status;
     throw error;
   }

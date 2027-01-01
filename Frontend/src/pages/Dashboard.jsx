@@ -15,7 +15,10 @@ export default function Dashboard() {
 
   const page = user.role === "admin" ? <AdminDashboard /> : (
     <Shell title={`Welcome, ${user.fullName}`}>
-      <Link className="btn-primary w-fit" to="/appointment">New appointment</Link>
+      <div className="flex flex-wrap gap-3">
+        <Link className="btn-primary" to="/appointment">New appointment</Link>
+        <Link className="btn-outline-dark" to="/profile">My profile</Link>
+      </div>
       <List title="My appointments" path="/doctors/appointments/">
         {(a, reload) => (
           <>

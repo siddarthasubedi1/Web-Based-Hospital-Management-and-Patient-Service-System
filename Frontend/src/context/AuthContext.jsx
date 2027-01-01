@@ -38,7 +38,11 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  return <AuthContext.Provider value={{ user, ready, login, register, logout }}>{children}</AuthContext.Provider>;
+  const reloadUser = async () => {
+    if (tokens.refresh) setUser(withName(await api.get("/accounts/profile/", { auth: true })));
+  };
+
+  return <AuthContext.Provider value={{ user, ready, login, register, logout, reloadUser }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

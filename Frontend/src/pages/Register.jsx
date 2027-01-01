@@ -19,6 +19,8 @@ export default function Register() {
     const navigate =
         useNavigate();
 
+    const [busy, setBusy] = useState(false);
+
     const [
         form,
         setForm,
@@ -86,6 +88,8 @@ export default function Register() {
                 );
             }
 
+            setBusy(true);
+
             try {
                 await register(
                     form
@@ -100,6 +104,8 @@ export default function Register() {
                 setError(
                     err.message
                 );
+            } finally {
+                setBusy(false);
             }
         };
 
@@ -235,13 +241,13 @@ export default function Register() {
 
 <label className="flex gap-2 text-sm"><input type="checkbox" required /> I accept the terms and conditions</label>
                     {error && (
-                        <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700 md:col-span-2">
+                        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700 md:col-span-2">
                             {error}
                         </p>
                     )}
 
-                    <button className="btn-primary md:col-span-2">
-                        Create Account
+                    <button disabled={busy} className="btn-primary md:col-span-2 disabled:opacity-60">
+                        {busy ? "Creating account…" : "Create Account"}
                     </button>
                 </form>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { api } from "../services/api";
 
@@ -9,7 +10,8 @@ export default function Appointment() {
   const [departments, setDepartments] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [slots, setSlots] = useState(null);
-  const [form, setForm] = useState(EMPTY);
+  const [params] = useSearchParams();
+  const [form, setForm] = useState(() => ({ ...EMPTY, doctor: params.get("doctor") || "" }));
   const [contact, setContact] = useState({});
   const [message, setMessage] = useState("");
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));

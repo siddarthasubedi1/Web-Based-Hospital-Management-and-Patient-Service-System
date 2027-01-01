@@ -1,5 +1,4 @@
 import {
-    useMemo,
     useState,
 } from "react";
 
@@ -10,87 +9,32 @@ import {
 
 import PageHero from "../components/PageHero";
 
-import {
-    DOCTORS,
-    DEPARTMENTS,
-} from "../data/hospitalData";
+import { useList } from "../services/useList";
 
 export default function Doctors() {
-    const [
-        params,
-    ] = useSearchParams();
+    const [params, setParams] = useSearchParams();
+    const department = params.get("department") || "";
+    const setDepartment = (value) => setParams(value ? { department: value } : {}, { replace: true });
 
-    const initialDepartment =
-        params.get(
-            "department"
-        ) || "";
+    const [search, setSearch] = useState("");
+    const [language, setLanguage] = useState("");
 
-    const [
-        search,
-        setSearch,
-    ] = useState("");
+    const { items, status } = useList("/doctors/doctors/", "No doctors listed yet.");
+    const departments = useList("/doctors/specializations/").items;
 
-    const [
-        department,
-        setDepartment,
-    ] = useState(
-        initialDepartment
+    const doctors = items.map((d) => ({
+        ...d,
+        languages: d.languages.split(",").map((l) => l.trim()).filter(Boolean),
+        opd: d.schedules.map((h) => `${h.day.slice(0, 3)} ${h.start.slice(0, 5)}–${h.end.slice(0, 5)}`).join(", "),
+    }));
+    const languages = [...new Set(doctors.flatMap((d) => d.languages))].sort();
+
+    const query = search.toLowerCase().trim();
+    const filtered = doctors.filter((d) =>
+        (!query || `${d.name} ${d.specialization} ${d.title}`.toLowerCase().includes(query)) &&
+        (!department || d.specialization === department) &&
+        (!language || d.languages.includes(language))
     );
-
-    const [
-        language,
-        setLanguage,
-    ] = useState("");
-
-    const filtered =
-        useMemo(
-            () =>
-                DOCTORS.filter(
-                    (
-                        doctor
-                    ) => {
-                        const query =
-                            search
-                                .toLowerCase()
-                                .trim();
-
-                        const matchesSearch =
-                            !query ||
-                            doctor.name
-                                .toLowerCase()
-                                .includes(
-                                    query
-                                ) ||
-                            doctor.specialty
-                                .toLowerCase()
-                                .includes(
-                                    query
-                                );
-
-                        const matchesDepartment =
-                            !department ||
-                            doctor.department ===
-                            department;
-
-                        const matchesLanguage =
-                            !language ||
-                            doctor.languages.includes(
-                                language
-                            );
-
-                        return (
-                            matchesSearch &&
-                            matchesDepartment &&
-                            matchesLanguage
-                        );
-                    }
-                ),
-            [
-                search,
-                department,
-                language,
-            ]
-        );
 
     return (
         <>
@@ -150,7 +94,7 @@ export default function Doctors() {
                                 All departments
                             </option>
 
-                            {DEPARTMENTS.map(
+                            {departments.map(
                                 (
                                     item
                                 ) => (
@@ -193,26 +137,13 @@ export default function Doctors() {
                                 Any language
                             </option>
 
-                            <option>
-                                Nepali
-                            </option>
-
-                            <option>
-                                English
-                            </option>
-
-                            <option>
-                                Hindi
-                            </option>
+                            {languages.map((l) => <option key={l}>{l}</option>)}
                         </select>
                     </label>
                 </div>
 
-                <p className="mt-6 text-sm text-muted">
-                    {
-                        filtered.length
-                    }{" "}
-                    doctors found
+                <p className="mt-6 text-sm text-muted" role="status">
+                    {status || `${filtered.length} ${filtered.length === 1 ? "doctor" : "doctors"} found`}
                 </p>
 
                 <div className="mt-6 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -246,60 +177,15 @@ export default function Doctors() {
                                 </h2>
 
                                 <p className="mt-1 text-sm text-primary">
-                                    {
-                                        doctor.specialty
-                                    }
+                                    {doctor.title || doctor.specialization}
                                 </p>
 
                                 <div className="mt-5 space-y-2 text-sm text-muted">
-                                    <p>
-                                        <strong className="text-black">
-                                            Qualifications:
-                                        </strong>{" "}
-                                        {
-                                            doctor.qualifications
-                                        }
-                                    </p>
-
-                                    <p>
-                                        <strong className="text-black">
-                                            Experience:
-                                        </strong>{" "}
-                                        {
-                                            doctor.experience
-                                        }{" "}
-                                        years
-                                    </p>
-
-                                    <p>
-                                        <strong className="text-black">
-                                            OPD:
-                                        </strong>{" "}
-                                        {
-                                            doctor.opd
-                                        }
-                                    </p>
-
-                                    <p>
-                                        <strong className="text-black">
-                                            Languages:
-                                        </strong>{" "}
-                                        {
-                                            doctor.languages.join(
-                                                ", "
-                                            )
-                                        }
-                                    </p>
-
-                                    <p>
-                                        <strong className="text-black">
-                                            Consultation:
-                                        </strong>{" "}
-                                        NPR{" "}
-                                        {
-                                            doctor.consultation
-                                        }
-                                    </p>
+                                    <p><strong className="text-black">Qualifications:</strong> {doctor.qualification}</p>
+                                    <p><strong className="text-black">Experience:</strong> {doctor.experience_years} years</p>
+                                    {doctor.opd && <p><strong className="text-black">OPD:</strong> {doctor.opd}</p>}
+                                    {doctor.languages.length > 0 && <p><strong className="text-black">Languages:</strong> {doctor.languages.join(", ")}</p>}
+                                    {Number(doctor.consultation_fee) > 0 && <p><strong className="text-black">Consultation:</strong> NPR {Number(doctor.consultation_fee).toLocaleString()}</p>}
                                 </div>
 
                                 <Link

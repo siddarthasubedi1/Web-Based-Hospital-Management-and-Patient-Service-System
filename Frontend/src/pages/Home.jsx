@@ -20,9 +20,8 @@ import {
 import heroImage from "../assets/hero.png";
 import aboutImage from "../assets/about-care.jpg";
 
-import {
-    DEPARTMENTS,
-} from "../data/hospitalData";
+import HomeLive from "../components/HomeLive";
+import { useList } from "../services/useList";
 
 export default function Home() {
     const navigate =
@@ -32,6 +31,8 @@ export default function Home() {
         specialty,
         setSpecialty,
     ] = useState("");
+
+    const departments = useList("/doctors/specializations/").items;
 
     const searchDoctor = (
         event
@@ -209,7 +210,7 @@ export default function Home() {
                                     All specialties
                                 </option>
 
-                                {DEPARTMENTS.map(
+                                {departments.map(
                                     (
                                         department
                                     ) => (
@@ -368,6 +369,8 @@ export default function Home() {
                     className="h-full max-h-[610px] w-full rounded-[28px] object-cover"
                 />
             </section>
+
+            <HomeLive departments={departments} />
         </>
     );
 }
