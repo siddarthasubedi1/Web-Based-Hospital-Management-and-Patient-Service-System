@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "website",
     "billing",
     "notifications",
+    "content",
     "staff",
 ]
 
@@ -156,7 +157,7 @@ MEDIA_URL = "media/"
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
-    "http://127.0.0.1:8000",
+    "http://127.0.0.1:5173",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -185,3 +186,9 @@ SIMPLE_JWT = {
     "CHECK_REVOKE_TOKEN": True,  # changing the password revokes older tokens
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+
+LOGIN_MAX_ATTEMPTS = 5
+LOGIN_LOCK_SECONDS = 15 * 60
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update(
+    booking="20/hour", enquiry="10/hour", payment="30/hour"
+)

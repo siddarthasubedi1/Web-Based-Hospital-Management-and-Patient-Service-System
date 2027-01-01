@@ -32,4 +32,15 @@ class Command(BaseCommand):
                 name=name,
                 defaults={"price": price, "description": description, "tests": tests},
             )
+        from content.models import Service
+
+        services = (
+            ("24/7 Emergency & Ambulance", "Round-the-clock emergency care and ambulance pickup."),
+            ("International Patient Care", "Help with appointments, travel documents and insurance."),
+            ("Air Evacuation", "Coordination of helicopter rescue and transfer."),
+            ("Immigration Health Check", "Medical examinations for visa applications."),
+            ("Preventive Health", "Screening packages for individuals and companies."),
+        )
+        for order, (name, summary) in enumerate(services):
+            Service.objects.get_or_create(name=name, defaults={"summary": summary, "order": order})
         self.stdout.write("Done.")
