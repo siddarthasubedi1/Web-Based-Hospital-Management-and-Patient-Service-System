@@ -1,7 +1,6 @@
 import os
 from pathlib import Path
 from datetime import timedelta
-
 from dotenv import load_dotenv
 
 # ==========================================================
@@ -269,41 +268,29 @@ LOGIN_LOCK_SECONDS = int(os.getenv("LOGIN_LOCK_SECONDS", "900"))
 # EMAIL CONFIGURATION
 # ==========================================================
 
+
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+
 
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 
+
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+
 
 DEFAULT_FROM_EMAIL = os.getenv(
     "DEFAULT_FROM_EMAIL",
     EMAIL_HOST_USER or "no-reply@hospital.local",
 )
 
-if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
-    MAILERS = {
-        "default": {
-            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-            "OPTIONS": {
-                "host": EMAIL_HOST,
-                "port": EMAIL_PORT,
-                "username": EMAIL_HOST_USER,
-                "password": EMAIL_HOST_PASSWORD,
-                "use_tls": EMAIL_USE_TLS,
-                "use_ssl": EMAIL_USE_SSL,
-            },
-        }
-    }
-else:
-    MAILERS = {
-        "default": {
-            "BACKEND": ("django.core.mail.backends.console.EmailBackend"),
-        }
-    }
 
+if EMAIL_HOST_USER and EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # ==========================================================
 # FRONTEND AND PASSWORD RESET
